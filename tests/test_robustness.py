@@ -28,6 +28,63 @@ class RobustnessTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 summarize(rows, 1, True)
 
+    def test_observation_rejects_truncated_and_ragged_masks(self):
+        # A missing row used to discard two false positives, yielding IoU 1
+        # instead of rejecting the incomplete evidence (full-mask IoU is 1/2).
+        scores = [[2, 2], [2, 2]]
+        truth = [[True, True], [False, False]]
+        before = copy.deepcopy((scores, truth))
+        self.assertEqual(observation(scores, truth, 1), [2, 2, 4])
+        for bad_scores, bad_truth in (
+                (scores, truth[:1]), (scores[:1], truth),
+                (scores, [[True], [False]]),
+                ([[2], [2]], truth),
+                ([[2, 2], [2]], [[True, True], [False]]),
+                (scores, [[True, True], [False]]),
+                ([], []), ([[]], [[]]), (None, truth),
+                (scores, None), ([2, 2], [True, False])):
+            with self.subTest(scores=bad_scores, truth=bad_truth):
+                with self.assertRaises(ValueError):
+                    observation(bad_scores, bad_truth, 1)
+        self.assertEqual((scores, truth), before)
+
+    def test_observation_requires_finite_scores_and_boolean_truth(self):
+        for bad in (math.nan, math.inf, -math.inf, -1, True, "2", None,
+                    10**400):
+            with self.subTest(score=bad):
+                with self.assertRaises(ValueError):
+                    observation([[0, bad]], [[False, True]], 1)
+            with self.subTest(threshold=bad):
+                with self.assertRaises(ValueError):
+                    observation([[0, 2]], [[False, True]], bad)
+        for bad in (0, 1, "false", None, math.nan):
+            with self.subTest(truth=bad):
+                with self.assertRaises(ValueError):
+                    observation([[0, 2]], [[False, bad]], 1)
+        # Include exact ties, empty unions, singleton and rectangular grids.
+        for scores, truth, threshold, expected in (
+                ([[0]], [[False]], 0, [0, 0, 0]),
+                ([[1]], [[True]], 1, [1, 0, 1]),
+                (((2., 0.),), ((True, False),), 1., [2., 1, 1]),
+                ([[2, 1, 0]], [[True, True, False]], 1, [2, 1, 2])):
+            self.assertEqual(observation(scores, truth, threshold), expected)
+
+    def test_observation_matches_independent_pixel_set_oracle(self):
+        for height in (1, 2, 7, 24):
+            for width in (1, 3, 24):
+                scores = [[((y*width+x)*7 % 13)/4 for x in range(width)]
+                          for y in range(height)]
+                truth = [[(y*width+x) % 3 == 0 for x in range(width)]
+                         for y in range(height)]
+                for threshold in (0, .5, 1, 3):
+                    predicted = {(y, x) for y in range(height) for x in range(width)
+                                 if scores[y][x] > threshold}
+                    target = {(y, x) for y in range(height) for x in range(width)
+                              if truth[y][x]}
+                    expected = [max(map(max, scores)), len(predicted & target),
+                                len(predicted | target)]
+                    self.assertEqual(observation(scores, truth, threshold), expected)
+
     def test_perturbation_known_region_and_no_mutation(self):
         base = [[.5]*24 for _ in range(24)]
         before = copy.deepcopy(base)

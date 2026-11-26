@@ -1,5 +1,56 @@
 # Project continuity
 
+## November 26, 2026 evening: reject malformed localization evidence
+
+Inspected public main `68f3964d5c2a69bdfdf8b30f1d725aa3cfe6686d`, current
+files/continuity, recent commits and open PRs (none). The local tree matched
+remote and was clean. The collective November 26 publication count was zero
+against two queued sessions; this invocation may publish at most one commit.
+
+Reproduced a real bug in robustness_study.observation: flattening and zip
+silently discarded unmatched pixels. A 2x2 all-positive score grid with one
+missing truth row returned [2,2,2], suggesting perfect IoU, rather than rejecting
+the malformed input. The complete mask returns [2,2,4], IoU 0.5. NaN scores and
+truth values coerced from non-booleans were accepted too. Regression tests failed
+on the old scorer before implementing validation. The scorer now requires
+matching nonempty rectangular list/tuple grids, actual boolean truth, and finite
+nonnegative numeric scores/threshold (excluding booleans). Invalid evidence
+raises ValueError before overlap calculation. No missing pixels are repaired,
+padded or silently dropped.
+
+Added three test groups: shape/truncation/ragged/empty rejection with no mutation;
+numeric/type/nonfinite/overflow rejection and valid ties/empty unions/tuples;
+and 48 valid cases compared with an independent coordinate-set overlap oracle.
+The existing eight core and seven brightness groups are unchanged. Recomputed
+the old robustness artifact and independently compared it to its prior committed
+JSON: only robustness_study.py's source hash changed. All 1,152 observations,
+protocol, seeds, thresholds, summaries and aggregates remain exactly equal.
+Core anomaly_lab.py, the brightness source/artifact, frozen
+model and every browser asset remain unchanged. This is a scoring-boundary fix,
+not a new study or a demonstrated error in the historical valid-input results.
+
+Before publication, require all eight core groups, eight robustness groups,
+seven brightness groups, four Node groups, frozen bundle verification, both
+full study regeneration checks, final diff review, clean committed-archive
+reruns and exact remote tested-tree verification. Record remote CI/publication
+outcomes only after observing them. No new live/browser/mobile check is claimed.
+
+GPU access remains blocked here: neither nvcc nor nvidia-smi is available.
+Hugging Face Jobs was checked earlier today and is billed, not an established
+free validation route; no job was launched. softmax-fusion-lab still needs actual
+CUDA compilation, device numerical checks, memcheck/racecheck/synccheck and only
+then measurements. CPU metric fixes do not validate or complete that project.
+November status remains five repositories created, four bounded projects complete
+and three required public showcases accepted November 17 and core-rechecked
+November 25. The all-five November 20–22 aspiration was missed; December 1 full
+completion remains at risk. No older portfolio repository changed.
+
+Next: actual existing compatible free CUDA execution remains the highest gate.
+Do not repeat completed studies, audits or this fix for quotas. If no useful
+validated change or free hardware is available, report the shortfall without
+forcing a commit. Keep the single automation and current-day queue, with next
+nominal session November 27 at 13:49 Asia/Kolkata and end August 31, 2027.
+
 ## November 20, 2026 evening: brightness/defect trade-off
 
 Started from public main `c72a31ba99bc29c83e885dbcb5b43fd5ccd6ac21`,

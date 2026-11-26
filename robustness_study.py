@@ -37,9 +37,38 @@ def perturb(base, strength, brightness, x):
 
 
 def observation(scores, truth, threshold):
-    """Raw evidence row: maximum score, mask intersection and union counts."""
+    """Score matching nonempty rectangular grids, rejecting malformed evidence.
+
+    Scores/threshold must be finite nonnegative Python ints or floats (not
+    booleans); truth values must be actual booleans. Validate before flattening
+    so zip cannot silently discard pixels and inflate localization overlap.
+    """
+    def valid_number(value):
+        if type(value) not in (int, float) or value < 0:
+            return False
+        try:
+            return math.isfinite(value)
+        except OverflowError:
+            return False
+
+    if not valid_number(threshold):
+        raise ValueError("finite nonnegative threshold required")
+    if (not isinstance(scores, (list, tuple)) or not scores or
+            not isinstance(truth, (list, tuple)) or len(scores) != len(truth)):
+        raise ValueError("nonempty score and truth grids with matching shape required")
+    if not isinstance(scores[0], (list, tuple)) or not scores[0]:
+        raise ValueError("nonempty rectangular score grid required")
+    width = len(scores[0])
+    for score_row, truth_row in zip(scores, truth):
+        if (not isinstance(score_row, (list, tuple)) or len(score_row) != width or
+                not isinstance(truth_row, (list, tuple)) or len(truth_row) != width):
+            raise ValueError("rectangular score and truth grids with matching shape required")
+        if not all(valid_number(value) for value in score_row):
+            raise ValueError("finite nonnegative scores required")
+        if not all(type(value) is bool for value in truth_row):
+            raise ValueError("boolean truth mask required")
     predicted = [s > threshold for row in scores for s in row]
-    target = [bool(v) for row in truth for v in row]
+    target = [v for row in truth for v in row]
     return [max_score(scores),
             sum(a and b for a, b in zip(predicted, target)),
             sum(a or b for a, b in zip(predicted, target))]

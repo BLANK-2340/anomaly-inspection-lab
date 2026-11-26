@@ -73,6 +73,18 @@ requires byte-identical output. `--write` deliberately regenerates the committed
 artifact. Independent test calculations cover known confusion/IoU cases, strict
 ties, invalid evidence, mask footprint, seed separation and sample variance.
 
+The observation scorer also checks that scores and boolean truth masks are
+matching, nonempty rectangular grids, with finite nonnegative scores and a
+finite nonnegative threshold. A November 26 audit reproduced a silent `zip`
+truncation: four positive predictions paired with a truth mask missing its
+second row returned intersection/union 2/2 instead of rejecting the input.
+The complete two-row mask gives 2/4. Nonfinite scores and truth values coerced
+from strings or numbers were also accepted. These malformed inputs now raise
+`ValueError`; independent coordinate-set tests check valid overlap counts,
+strict ties and empty unions. All 1,152 existing observations, fitted thresholds,
+summaries and aggregates are unchanged. The regenerated artifact changes only
+the scorer's source hash, not the scientific results or protocol.
+
 The [public interactive demo](https://blank-2340.github.io/anomaly-inspection-lab/)
 uses the original frozen model, not these three newly fitted models. Changing its
 controls is exploratory inference, not a rerun of this study. No test data was
